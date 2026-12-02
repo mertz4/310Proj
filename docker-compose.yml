@@ -1,0 +1,86 @@
+# Backend infrastructure for the Online Bookstore.
+#   docker compose up -d      start everything
+#   docker compose down       stop (data is kept)
+#   docker compose down -v    stop and wipe all data (init scripts re-run next start)
+#
+# Services (user / book / order) will be added here as each one is built.
+
+name: bookstore
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: bookstore-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      USER_DB_USER: ${USER_DB_USER}
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD}
+      ORDER_DB_USER: ${ORDER_DB_USER}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD}
+    ports:
+      - "${MYSQL_HOST_PORT}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./db/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mongo:
+    image: mongo:7
+    container_name: bookstore-mongo
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      BOOK_DB_USER: ${BOOK_DB_USER}
+      BOOK_DB_PASSWORD: ${BOOK_DB_PASSWORD}
+    ports:
+      - "${MONGO_HOST_PORT}:27017"
+    volumes:
+      - mongo-data:/data/db
+      - ./db/mongo/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # ---- Backend services ----
+
+  user-service:
+    build: ./user-service
+    container_name: bookstore-user-service
+    restart: unless-stopped
+    environment:
+      PORT: 8081
+      DB_URL: jdbc:mysql://mysql:3306/bookstore_users   # "mysql" = the service name above, reachable inside Docker's network
+      DB_USER: ${USER_DB_USER}
+      DB_PASSWORD: ${USER_DB_PASSWORD}
+    ports:
+      - "8081:8081"
+    depends_on:
+      mysql:
+        condition: service_healthy   # don't start until MySQL is accepting connections
+
+  book-service:
+    build: ./book-service
+    container_name: bookstore-book-service
+    restart: unless-stopped
+    environment:
+      MONGO_URI: mongodb://${BOOK_DB_USER}:${BOOK_DB_PASSWORD}@mongo:27017/bookstore_books?authSource=bookstore_books
+      USER_SERVICE_URL: http://user-service:8081   # token checks go to the user service, inside Docker's network
+    ports:
+      - "8082:8082"
+    depends_on:
+      mongo:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+
+volumes:
+  mysql-data:
+  mongo-data:
