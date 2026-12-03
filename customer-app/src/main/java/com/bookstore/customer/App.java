@@ -48,7 +48,7 @@ public class App extends Application {
     }
 
     public void showRegister() {
-        show("register.fxml", 420, 420);
+        show("register.fxml", 420, 480);
     }
 
     public void showMain(Session session) {

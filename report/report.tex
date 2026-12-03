@@ -1,0 +1,428 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{listings}
+\usepackage{hyperref}
+
+\lstset{basicstyle=\ttfamily\small, columns=fullflexible, frame=single, breaklines=true}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{Online Bookstore\\\large Project Report}
+\author{Kade Mertins}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section*{Video links}
+
+\begin{itemize}
+    \item Customer app: \url{https://youtu.be/6BqGwOzPiIQ}
+    \item Manager app: \url{https://youtu.be/z9EzF_bqau0}
+\end{itemize}
+
+\section{Overview}
+
+The system has three REST services and two JavaFX desktop apps. The services and databases run in Docker,
+the apps run on the user's machine and talk to the services over HTTP.
+
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{lllX}
+\toprule
+Component & Technology & Port & Responsibility \\
+\midrule
+User service  & Java \code{HttpServer} & 8081 & accounts, login, sessions \\
+Book service  & Python Flask           & 8082 & catalog, search, stock \\
+Order service & Python Flask           & 8083 & orders, rentals, bills, sales report \\
+MySQL         & MySQL 8.4              & 3308 & \code{bookstore\_users}, \code{bookstore\_orders} \\
+MongoDB       & MongoDB 7              & 27017 & \code{bookstore\_books} \\
+Customer app  & JavaFX                 & -    & search, cart, ordering, order history \\
+Manager app   & JavaFX                 & -    & books, orders, payment status, rentals, sales report \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Each service owns its own database and has its own database account that can only access that database.
+The book and order services check every token by calling the user service.
+
+\section{Database design}
+
+\subsection{Entities and attributes}
+
+\paragraph{users} (MySQL, \code{bookstore\_users})
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+Attribute & Type & Notes \\
+\midrule
+id & INT, PK & auto increment \\
+username & VARCHAR(50) & unique \\
+email & VARCHAR(255) & unique \\
+password\_hash & CHAR(60) & bcrypt hash, the plain password isn't stored \\
+role & ENUM & \code{CUSTOMER} or \code{MANAGER} \\
+created\_at & TIMESTAMP & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{sessions} (MySQL, \code{bookstore\_users})
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+Attribute & Type & Notes \\
+\midrule
+token\_hash & CHAR(64), PK & SHA-256 of the session token, the token itself is only held by the client \\
+user\_id & INT, FK & references \code{users.id} \\
+created\_at & TIMESTAMP & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{books} (MongoDB collection, \code{bookstore\_books})
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+Attribute & Type & Notes \\
+\midrule
+\_id & ObjectId & \\
+title & string & required \\
+author & string & required \\
+price & double & required, 0 or more \\
+stock & int & required, copies available \\
+isbn & string & optional, unique \\
+genre & string & optional \\
+year & int & optional \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{orders} (MySQL, \code{bookstore\_orders})
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+Attribute & Type & Notes \\
+\midrule
+id & INT, PK & the order ID on the bill \\
+user\_id & INT & the customer's \code{users.id} \\
+customer\_username & VARCHAR(50) & copied so the manager list needs no call to the user service \\
+total\_amount & DECIMAL(10,2) & \\
+payment\_status & ENUM & \code{PENDING} or \code{PAID} \\
+bill\_file & VARCHAR(255) & file name of the saved HTML bill \\
+created\_at, updated\_at & TIMESTAMP & \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{order\_items} (MySQL, \code{bookstore\_orders})
+\begin{table}[H]
+\centering
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+Attribute & Type & Notes \\
+\midrule
+id & INT, PK & \\
+order\_id & INT, FK & references \code{orders.id} \\
+book\_id & CHAR(24) & the book's MongoDB id \\
+title, author & VARCHAR(255) & copied at purchase time \\
+type & ENUM & \code{BUY} or \code{RENT} \\
+unit\_price & DECIMAL(10,2) & price charged, 30\% of the book price for rentals \\
+quantity & INT & 1 or more \\
+due\_date & DATE & rentals only \\
+returned\_at & TIMESTAMP & set when the manager marks a rental returned \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Relationships}
+
+\begin{itemize}
+    \item \textbf{users 1 -- N sessions}: foreign key, deleting a user deletes their sessions.
+    \item \textbf{users 1 -- N orders}: by \code{user\_id}. Not a foreign key because the two tables are in different
+          databases owned by different services.
+    \item \textbf{orders 1 -- N order\_items}: foreign key, deleting an order deletes its items.
+    \item \textbf{books 1 -- N order\_items}: by \code{book\_id}, across MySQL and MongoDB. Title, author and price are
+          copied into the item so old bills stay correct if a book is edited later.
+\end{itemize}
+
+\section{Backend design}
+
+All requests and responses are JSON. Errors come back as \code{\{"error": "message"\}}.
+Protected endpoints need the header \code{Authorization: Bearer <token>}, where the token comes from login.
+A missing or invalid token gives 401, the wrong role gives 403.
+
+\subsection{User service (port 8081)}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{llllX}
+\toprule
+Method & URL & Auth & Request & Response \\
+\midrule
+POST & \code{/api/auth/register} & - & \code{\{username, email, password\}} & 201 user \\
+POST & \code{/api/auth/login} & - & \code{\{username, password\}} & 200 \code{\{token, user\}} \\
+POST & \code{/api/auth/logout} & token & - & 204 \\
+GET & \code{/api/auth/me} & token & - & 200 user \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\code{user = \{id, username, email, role\}}. Registration always creates a customer.
+
+\subsection{Book service (port 8082)}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{lllX}
+\toprule
+Method & URL & Auth & Request / Response \\
+\midrule
+GET & \code{/api/books?q=<keyword>} & any user & 200 \code{\{count, books: [book]\}} \\
+POST & \code{/api/books} & manager & \code{\{title, author, price, stock, isbn?, genre?, year?\}}, 201 book \\
+PATCH & \code{/api/books/<id>} & manager & any of the fields above, 200 book \\
+POST & \code{/api/books/reserve} & service key & \code{\{items: [\{bookId, quantity\}]\}}, 200 \code{\{books: [book]\}} \\
+POST & \code{/api/books/release} & service key & \code{\{items: [\{bookId, quantity\}]\}}, 204 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\code{book = \{id, title, author, price, stock, isbn, genre, year\}}. The search keyword is matched against title
+and author, case insensitive, and an empty keyword returns every book.
+
+\code{reserve} and \code{release} are only called by the order service. They take a shared key in the
+\code{X-Service-Key} header instead of a user token, so a customer can't take books out of stock without ordering.
+\code{reserve} is all or nothing and returns 409 if any book doesn't have enough copies.
+
+\subsection{Order service (port 8083)}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{lllX}
+\toprule
+Method & URL & Auth & Request / Response \\
+\midrule
+POST & \code{/api/orders} & customer & \code{\{items: [\{bookId, quantity, type\}]\}}, 201 order \\
+GET & \code{/api/orders/mine} & customer & 200 \code{\{orders: [order]\}} \\
+GET & \code{/api/orders?status=PAID} & manager & 200 \code{\{orders: [order]\}}, status is optional \\
+GET & \code{/api/orders/<id>} & owner, manager & 200 order \\
+GET & \code{/api/orders/<id>/bill} & owner, manager & 200 the bill as HTML \\
+PATCH & \code{/api/orders/<id>} & manager & \code{\{paymentStatus\}}, 200 order \\
+POST & \code{/api/orders/<id>/items/<itemId>/return} & manager & 200 order \\
+GET & \code{/api/reports/sales?from=..\&to=..} & manager & 200 report, dates as YYYY-MM-DD \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{lstlisting}
+order  = {id, customerUsername, totalAmount, paymentStatus, createdAt, items: [item]}
+item   = {id, bookId, title, author, type, unitPrice, quantity, lineTotal,
+          dueDate, returnedAt, overdue}
+report = {from, to, orderCount, revenue, orders: [order],
+          bestSellers: [{bookId, title, author, copiesBought, copiesRented}]}
+\end{lstlisting}
+
+Placing an order reserves the stock, saves the order and writes the bill to \code{bills/order-<id>.html}. If any
+step fails nothing is kept and the stock is released. The price is looked up in the book service, the client
+doesn't send it. A customer asking for someone else's order gets 404, the same as for an order that doesn't exist.
+
+\subsection{Example: placing an order}
+
+Request, \code{POST /api/orders}:
+\begin{lstlisting}
+{"items": [
+  {"bookId": "6b10f514313503f30e60e675", "quantity": 1, "type": "BUY"},
+  {"bookId": "6b10f514313503f30e60e675", "quantity": 1, "type": "RENT"}
+]}
+\end{lstlisting}
+
+Response, 201:
+\begin{lstlisting}
+{"id": 1, "customerUsername": "alice", "totalAmount": 12.99,
+ "paymentStatus": "PENDING", "createdAt": "2026-12-03T14:05:11",
+ "items": [
+  {"id": 1, "bookId": "6b10f514313503f30e60e675", "title": "1984",
+   "author": "George Orwell", "type": "BUY", "unitPrice": 9.99, "quantity": 1,
+   "lineTotal": 9.99, "dueDate": null, "returnedAt": null, "overdue": false},
+  {"id": 2, "bookId": "6b10f514313503f30e60e675", "title": "1984",
+   "author": "George Orwell", "type": "RENT", "unitPrice": 3.0, "quantity": 1,
+   "lineTotal": 3.0, "dueDate": "2027-01-02", "returnedAt": null, "overdue": false}
+ ]}
+\end{lstlisting}
+
+\section{Frontend design}
+
+Both apps are JavaFX. The customer app only lets customers log in and the manager app only lets managers log in.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.4\textwidth]{figures/customer-1-login.png}
+\hspace{1em}
+\includegraphics[width=0.4\textwidth]{figures/customer-2b-register.png}
+\caption{Customer login and registration}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/customer-5-cart.png}
+\caption{Customer shop: search results on the left, the cart on the right with bought and rented books}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{figures/customer-6-bill.png}
+\caption{The bill shown after placing an order, also saved as an HTML file}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/customer-7-orders.png}
+\caption{Customer order history}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/manager-2-books-edit.png}
+\caption{Manager books tab: search and the add / edit form}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/manager-4-orders-overdue.png}
+\caption{Manager orders tab: every order, payment status, rentals and returns}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/manager-7-report.png}
+\caption{Manager sales report for a date range}
+\end{figure}
+
+\section{Architectural and class design}
+
+\subsection{Architecture}
+
+The system is \textbf{client/server}: the two desktop apps are clients and the three services are servers. It is
+also \textbf{3-tier}:
+
+\begin{itemize}
+    \item \textbf{Presentation}: the customer and manager JavaFX apps.
+    \item \textbf{Business logic}: the user, book and order services.
+    \item \textbf{Data}: MySQL and MongoDB.
+\end{itemize}
+
+Inside each service the code is split the same way: routes / controller handle HTTP and JSON,
+service holds the business rules, and repository runs the database queries. The apps follow
+\textbf{MVC}: FXML files are the views, one controller per screen, and records for the model. Every call to the
+backend is asynchronous so the window doesn't freeze while it waits.
+
+\subsection{User service (Java)}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Class & Role \\
+\midrule
+\code{Main} & creates the layers and starts the HTTP server \\
+\code{Config} & settings from environment variables \\
+\code{AuthController} & register, login, logout and me endpoints (presentation) \\
+\code{Endpoint} & wraps a controller method: path and method checks, errors to JSON, logging \\
+\code{Json}, \code{ApiResponse} & read request bodies and send JSON responses \\
+\code{AuthService} & validation, bcrypt hashing, creating and checking sessions (business) \\
+\code{ServiceException} & errors the service layer raises, mapped to status codes by \code{Endpoint} \\
+\code{UserRepository}, \code{SessionRepository} & SQL for the users and sessions tables (data) \\
+\code{Database} & opens JDBC connections \\
+\code{User}, \code{Role} & model \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Book service (Python)}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Module / class & Role \\
+\midrule
+\code{routes} & the book endpoints (presentation) \\
+\code{auth} & \code{require\_auth} checks tokens with the user service, \code{require\_service\_key} for the stock endpoints \\
+\code{BookService} & validation, search, add and update, reserving and releasing stock (business) \\
+\code{BookRepository} & MongoDB queries, the stock change is one atomic update (data) \\
+\code{errors} & error types and their status codes \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Order service (Python)}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Module / class & Role \\
+\midrule
+\code{routes} & order and report endpoints (presentation) \\
+\code{auth} & token checks with the user service \\
+\code{OrderService} & order rules, rental pricing, who can see which order, payment status, returns, sales report (business) \\
+\code{OrderRepository} & MySQL queries, an order and its items are saved in one transaction (data) \\
+\code{book\_client} & calls the book service to reserve and release stock \\
+\code{bills} & builds and saves the HTML bill \\
+\code{errors} & error types and their status codes \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Desktop apps (JavaFX)}
+
+Both apps have the same structure. The customer app has \code{Cart}, the manager app has \code{SalesReport}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+Layer & Class & Role \\
+\midrule
+- & \code{App} & holds the window, the API and the session, switches screens \\
+Model & \code{Book}, \code{Order}, \code{OrderItem}, \code{User}, \code{Session} & records matching the JSON \\
+Model & \code{Cart} & books picked for the next order, bought or rented (customer) \\
+Model & \code{SalesReport} & report data (manager) \\
+View & \code{*.fxml}, \code{style.css} & screen layouts \\
+Controller & \code{LoginController} & login, rejects the other role \\
+Controller & \code{RegisterController} & creating an account (customer) \\
+Controller & \code{MainController} & top bar, tabs and logout \\
+Controller & \code{ShopController}, \code{OrdersController} & search, cart, ordering and order history (customer) \\
+Controller & \code{BooksController}, \code{OrdersController}, \code{ReportController} & books, orders and sales report (manager) \\
+Controller & \code{BillWindow} & shows the bill, the manager version can print it \\
+API & \code{ApiClient} & sends requests with \code{HttpClient.sendAsync} \\
+API & \code{BookstoreApi} & one method per backend endpoint \\
+API & \code{ApiException} & error message from a failed request \\
+- & \code{Ui} & small helpers for table columns, messages and formatting \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Notes}
+
+\begin{itemize}
+    \item Renting: a rental costs 30\% of the price and is due back in 30 days. The manager marks it returned, which
+          puts the copy back in stock. Overdue rentals are flagged but there are no late fees.
+    \item Not implemented: emailing the bill (FR10) and book reviews and ratings.
+\end{itemize}
+
+\end{document}
