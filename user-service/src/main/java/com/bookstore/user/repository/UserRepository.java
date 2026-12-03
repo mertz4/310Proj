@@ -10,7 +10,6 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Optional;
 
-/** SQL access to the users table. */
 public final class UserRepository {
 
     private final Database db;
@@ -55,7 +54,6 @@ public final class UserRepository {
         }
     }
 
-    /** Converts the current result-set row to a User. Shared with SessionRepository. */
     static User map(ResultSet rs) throws SQLException {
         return new User(
                 rs.getLong("id"),

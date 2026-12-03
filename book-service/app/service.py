@@ -1,12 +1,12 @@
-"""Business layer, rules for searching and managing books """
 import math
 
-from .errors import InvalidInput, NotFound
+from .errors import Conflict, InvalidInput, NotFound
 from .repository import BookRepository
 
 MAX_KEYWORD_LENGTH = 100
 MAX_TEXT_LENGTH = 255
 MAX_STOCK = 1_000_000
+MAX_QUANTITY = 1000
 
 
 class BookService:
@@ -21,21 +21,45 @@ class BookService:
         return [to_json(book) for book in self._repository.search(keyword)]
 
     def add(self, data) -> dict:
-        """FR14: a new book. title, author, price and stock are required."""
         book = _clean(data, partial=False)
         return to_json(self._repository.insert(book))
 
     def update(self, book_id: str, data) -> dict:
-        """FR14: change some of a book's fields"""
         changes = _clean(data, partial=True)
         book = self._repository.update(book_id, changes)
         if book is None:
             raise NotFound("Book not found")
         return to_json(book)
 
+    def reserve(self, data) -> list[dict]:
+        """all or nothing"""
+        quantities = _stock_request(data)
+        taken = {}
+        try:
+            for book_id, quantity in quantities.items():
+                book = self._repository.take_stock(book_id, quantity)
+                if book is None:
+                    self._why_not_taken(book_id, quantity)
+                taken[book_id] = book
+        except Exception:
+            #put back what was already taken
+            for book_id in taken:
+                self._repository.return_stock(book_id, quantities[book_id])
+            raise
+        return [to_json(book) for book in taken.values()]
+
+    def release(self, data) -> None:
+        for book_id, quantity in _stock_request(data).items():
+            self._repository.return_stock(book_id, quantity)
+
+    def _why_not_taken(self, book_id: str, quantity: int):
+        book = self._repository.find(book_id)
+        if book is None:
+            raise NotFound(f"Book not found: {book_id}")
+        raise Conflict(f"Not enough copies of '{book['title']}': {book['stock']} left, {quantity} wanted")
+
 
 def to_json(book: dict) -> dict:
-    """MongoDB document -> API shape. The ObjectId becomes a plain string 'id'."""
     return {
         "id": str(book["_id"]),
         "title": book["title"],
@@ -48,7 +72,6 @@ def to_json(book: dict) -> dict:
     }
 
 
-# ----Validation: each field has a function that checks the value and returns the cleaned version ----
 
 def _text(name, value):
     if not isinstance(value, str) or not value.strip():
@@ -59,10 +82,10 @@ def _text(name, value):
 
 
 def _price(name, value):
-    #bool is excluded on purpose: in Python, True is also an int
+    #bool is an int in python, so rule it out first
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
         raise InvalidInput(f"{name} must be a number, 0 or more")
-    return round(float(value), 2)   # always stored as a double, as the Mongo validator requires
+    return round(float(value), 2)   #the mongo validator wants a double, not an int
 
 
 def _whole_number(minimum, maximum):
@@ -86,12 +109,12 @@ REQUIRED_FIELDS = ("title", "author", "price", "stock")
 
 
 def _clean(data, partial: bool) -> dict:
-    """Validates a request body. partial=True (updates) means no field is required, but at least one is sent."""
+    """partial=True is for updates: nothing is required but at least one field is"""
     if not isinstance(data, dict):
         raise InvalidInput("Request body must be a JSON object")
 
     unknown = sorted(set(data) - FIELDS.keys())
-    if unknown:   # catches typos like "stok" instead of silently ignoring them
+    if unknown:   #reject typos like "stok" instead of ignoring them
         raise InvalidInput("Unknown field(s): " + ", ".join(unknown))
 
     if partial and not data:
@@ -102,3 +125,19 @@ def _clean(data, partial: bool) -> dict:
             raise InvalidInput("Missing required field(s): " + ", ".join(missing))
 
     return {name: FIELDS[name](name, value) for name, value in data.items()}
+
+
+def _stock_request(data) -> dict[str, int]:
+    """{items: [{bookId, quantity}]} -> {bookId: total quantity}"""
+    items = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(items, list) or not items:
+        raise InvalidInput("items must be a non-empty list")
+
+    totals = {}
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("bookId"), str):
+            raise InvalidInput("Each item needs a bookId")
+        quantity = _whole_number(1, MAX_QUANTITY)("quantity", item.get("quantity"))
+        #same book can come twice, bought and rented in one order
+        totals[item["bookId"]] = totals.get(item["bookId"], 0) + quantity
+    return totals

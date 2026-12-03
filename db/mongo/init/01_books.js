@@ -1,9 +1,8 @@
-//runs once, on the container's first start 
-//owned by the Book Service flask).
+//runs once, on the container's first start
 
 db = db.getSiblingDB("bookstore_books");
 
-//least-privilege account for the book service
+//the book service only gets access to its own database
 db.createUser({
   user: process.env.BOOK_DB_USER,
   pwd: process.env.BOOK_DB_PASSWORD,
@@ -23,7 +22,7 @@ db.createCollection("books", {
         genre:  { bsonType: "string" },
         year:   { bsonType: "int" },
         price:  { bsonType: "double", minimum: 0 },
-        stock:  { bsonType: "int", minimum: 0 },   //number of available copies
+        stock:  { bsonType: "int", minimum: 0 },
       },
     },
   },
@@ -32,7 +31,7 @@ db.books.createIndex({ isbn: 1 }, { unique: true, sparse: true });
 
 //seeding db, authors with multiple books
 const seed = [
-  // title, author, isbn, genre, year, price, stock
+  //title, author, isbn, genre, year, price, stock
   ["1984", "George Orwell", "9780451524935", "Dystopian", 1949, 9.99, 25],
   ["Animal Farm", "George Orwell", "9780451526342", "Satire", 1945, 7.99, 30],
   ["Brave New World", "Aldous Huxley", "9780060850524", "Dystopian", 1932, 10.99, 18],

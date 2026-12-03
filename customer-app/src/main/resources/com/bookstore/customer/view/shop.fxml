@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<SplitPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+           fx:controller="com.bookstore.customer.controller.ShopController"
+           dividerPositions="0.62">
+
+    <!--search results-->
+    <VBox spacing="8">
+        <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+        <HBox spacing="8">
+            <TextField fx:id="keyword" promptText="Search by title or author" HBox.hgrow="ALWAYS"
+                       onAction="#onSearch"/>
+            <Button fx:id="searchButton" text="Search" onAction="#onSearch"/>
+            <Button text="Show all" onAction="#onShowAll"/>
+        </HBox>
+        <TableView fx:id="books" VBox.vgrow="ALWAYS">
+            <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+            <columns>
+                <TableColumn fx:id="titleColumn" text="Title" prefWidth="190"/>
+                <TableColumn fx:id="authorColumn" text="Author" prefWidth="140"/>
+                <TableColumn fx:id="genreColumn" text="Genre" prefWidth="90"/>
+                <TableColumn fx:id="priceColumn" text="Price" prefWidth="65"/>
+                <TableColumn fx:id="rentColumn" text="Rent" prefWidth="60"/>
+                <TableColumn fx:id="stockColumn" text="In stock" prefWidth="65"/>
+            </columns>
+        </TableView>
+        <!--pick one or more books-->
+        <HBox spacing="8" alignment="CENTER_LEFT">
+            <Label text="Quantity"/>
+            <Spinner fx:id="quantity" editable="true" prefWidth="70"/>
+            <Button text="Add to cart: buy" onAction="#onAddBuy"/>
+            <Button text="Add to cart: rent" onAction="#onAddRent"/>
+        </HBox>
+        <Label text="Ctrl+click to select several books. Rentals cost 30% of the price and are due back in 30 days."
+               wrapText="true"/>
+    </VBox>
+
+    <!--cart and checkout-->
+    <VBox spacing="8">
+        <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+        <Label text="Cart" styleClass="heading"/>
+        <TableView fx:id="cartTable" VBox.vgrow="ALWAYS">
+            <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+            <columns>
+                <TableColumn fx:id="cartTitleColumn" text="Title" prefWidth="140"/>
+                <TableColumn fx:id="cartTypeColumn" text="Type" prefWidth="50"/>
+                <TableColumn fx:id="cartQuantityColumn" text="Qty" prefWidth="40"/>
+                <TableColumn fx:id="cartPriceColumn" text="Each" prefWidth="60"/>
+                <TableColumn fx:id="cartTotalColumn" text="Total" prefWidth="65"/>
+            </columns>
+        </TableView>
+        <HBox spacing="8">
+            <Button text="Remove" onAction="#onRemove"/>
+            <Button text="Clear cart" onAction="#onClear"/>
+        </HBox>
+        <Label fx:id="total" styleClass="total" text="Total: $0.00"/>
+        <Button fx:id="placeOrderButton" text="Place order" maxWidth="Infinity" onAction="#onPlaceOrder"/>
+        <Label fx:id="status" wrapText="true"/>
+    </VBox>
+</SplitPane>

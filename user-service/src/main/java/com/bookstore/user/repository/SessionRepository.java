@@ -8,7 +8,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
 
-/** SQL access to the sessions table. Only token hashes are stored, never the tokens themselves. */
 public final class SessionRepository {
 
     private final Database db;
@@ -26,7 +25,6 @@ public final class SessionRepository {
         }
     }
 
-    /** The user who owns this session, or empty if the session doesn't exist (never created or logged out). */
     public Optional<User> findUser(String tokenHash) throws SQLException {
         String sql = """
                 SELECT u.id, u.username, u.email, u.password_hash, u.role
@@ -40,7 +38,7 @@ public final class SessionRepository {
         }
     }
 
-    /** @return true if a session was deleted */
+    //true if a session was deleted
     public boolean delete(String tokenHash) throws SQLException {
         String sql = "DELETE FROM sessions WHERE token_hash = ?";
         try (Connection c = db.connect(); PreparedStatement ps = c.prepareStatement(sql)) {

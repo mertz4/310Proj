@@ -14,19 +14,16 @@
     </properties>
 
     <dependencies>
-        <!-- JDBC driver for MySQL -->
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
             <version>9.1.0</version>
         </dependency>
-        <!-- JSON <-> Java objects -->
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
             <version>2.11.0</version>
         </dependency>
-        <!-- bcrypt password hashing (N3) -->
         <dependency>
             <groupId>at.favre.lib</groupId>
             <artifactId>bcrypt</artifactId>
@@ -37,7 +34,7 @@
     <build>
         <finalName>user-service</finalName>
         <plugins>
-            <!-- Packages the app and its dependencies into one runnable jar -->
+            <!--one runnable jar with every dependency inside-->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
@@ -48,7 +45,7 @@
                         <goals><goal>shade</goal></goals>
                         <configuration>
                             <createDependencyReducedPom>false</createDependencyReducedPom>
-                            <!-- Signature files from signed dependencies are invalid once merged into one jar -->
+                            <!--signature files from signed jars are invalid once merged-->
                             <filters>
                                 <filter>
                                     <artifact>*:*</artifact>

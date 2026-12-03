@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<!--profile with order history-->
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.bookstore.customer.controller.OrdersController" spacing="8">
+    <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+
+    <HBox spacing="8" alignment="CENTER_LEFT">
+        <Label fx:id="profile" styleClass="heading"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Button text="Refresh" onAction="#onRefresh"/>
+    </HBox>
+
+    <Label text="Order history"/>
+    <TableView fx:id="orderTable" VBox.vgrow="ALWAYS">
+        <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+        <columns>
+            <TableColumn fx:id="idColumn" text="Order #" prefWidth="70"/>
+            <TableColumn fx:id="dateColumn" text="Date" prefWidth="140"/>
+            <TableColumn fx:id="countColumn" text="Items" prefWidth="60"/>
+            <TableColumn fx:id="totalColumn" text="Total" prefWidth="90"/>
+            <TableColumn fx:id="paymentColumn" text="Payment" prefWidth="90"/>
+        </columns>
+    </TableView>
+
+    <Label text="Items in the selected order"/>
+    <TableView fx:id="itemTable" prefHeight="200">
+        <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+        <columns>
+            <TableColumn fx:id="itemTitleColumn" text="Title" prefWidth="200"/>
+            <TableColumn fx:id="itemAuthorColumn" text="Author" prefWidth="150"/>
+            <TableColumn fx:id="itemTypeColumn" text="Type" prefWidth="60"/>
+            <TableColumn fx:id="itemQuantityColumn" text="Qty" prefWidth="45"/>
+            <TableColumn fx:id="itemPriceColumn" text="Each" prefWidth="70"/>
+            <TableColumn fx:id="itemTotalColumn" text="Total" prefWidth="75"/>
+            <TableColumn fx:id="itemRentalColumn" text="Rental" prefWidth="170"/>
+        </columns>
+    </TableView>
+
+    <HBox spacing="8" alignment="CENTER_LEFT">
+        <Button fx:id="billButton" text="View bill" onAction="#onViewBill"/>
+        <Label fx:id="ordersStatus" wrapText="true"/>
+    </HBox>
+</VBox>

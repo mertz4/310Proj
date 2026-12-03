@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<SplitPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+           fx:controller="com.bookstore.manager.controller.BooksController"
+           dividerPositions="0.66">
+
+    <VBox spacing="8">
+        <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+        <HBox spacing="8">
+            <TextField fx:id="keyword" promptText="Search by title or author" HBox.hgrow="ALWAYS"
+                       onAction="#onSearch"/>
+            <Button fx:id="searchButton" text="Search" onAction="#onSearch"/>
+            <Button text="Show all" onAction="#onShowAll"/>
+        </HBox>
+        <TableView fx:id="bookTable" VBox.vgrow="ALWAYS">
+            <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+            <columns>
+                <TableColumn fx:id="titleColumn" text="Title" prefWidth="190"/>
+                <TableColumn fx:id="authorColumn" text="Author" prefWidth="140"/>
+                <TableColumn fx:id="genreColumn" text="Genre" prefWidth="100"/>
+                <TableColumn fx:id="yearColumn" text="Year" prefWidth="50"/>
+                <TableColumn fx:id="priceColumn" text="Price" prefWidth="65"/>
+                <TableColumn fx:id="stockColumn" text="Stock" prefWidth="55"/>
+            </columns>
+        </TableView>
+        <Label text="Select a book to edit it, or click New book to add one."/>
+    </VBox>
+
+    <!--add / edit form-->
+    <VBox spacing="10">
+        <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+        <Label fx:id="formTitle" styleClass="heading" text="New book"/>
+        <GridPane hgap="8" vgap="8">
+            <columnConstraints>
+                <ColumnConstraints minWidth="60"/>
+                <ColumnConstraints hgrow="ALWAYS"/>
+            </columnConstraints>
+            <Label text="Title" GridPane.rowIndex="0"/>
+            <TextField fx:id="titleField" GridPane.rowIndex="0" GridPane.columnIndex="1"/>
+            <Label text="Author" GridPane.rowIndex="1"/>
+            <TextField fx:id="authorField" GridPane.rowIndex="1" GridPane.columnIndex="1"/>
+            <Label text="Price" GridPane.rowIndex="2"/>
+            <TextField fx:id="priceField" GridPane.rowIndex="2" GridPane.columnIndex="1"/>
+            <Label text="Stock" GridPane.rowIndex="3"/>
+            <TextField fx:id="stockField" GridPane.rowIndex="3" GridPane.columnIndex="1"/>
+            <Label text="ISBN" GridPane.rowIndex="4"/>
+            <TextField fx:id="isbnField" promptText="optional" GridPane.rowIndex="4" GridPane.columnIndex="1"/>
+            <Label text="Genre" GridPane.rowIndex="5"/>
+            <TextField fx:id="genreField" promptText="optional" GridPane.rowIndex="5" GridPane.columnIndex="1"/>
+            <Label text="Year" GridPane.rowIndex="6"/>
+            <TextField fx:id="yearField" promptText="optional" GridPane.rowIndex="6" GridPane.columnIndex="1"/>
+        </GridPane>
+        <HBox spacing="8">
+            <Button fx:id="saveButton" text="Save" defaultButton="true" onAction="#onSave"/>
+            <Button text="New book" onAction="#onNew"/>
+        </HBox>
+        <Label fx:id="message" wrapText="true"/>
+    </VBox>
+</SplitPane>

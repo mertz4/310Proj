@@ -1,4 +1,5 @@
-"""Token checking (N4, N5). The user service owns sessions, so we ask it who a token belongs to."""
+"""the user service owns sessions, so we ask it who a token belongs to"""
+import hmac
 from functools import wraps
 
 import requests
@@ -7,16 +8,10 @@ from flask import g, request
 from . import config
 from .errors import error_response
 
-_http = requests.Session()   #reuses connections to the user service between requests
+_http = requests.Session()
 
 
 def require_auth(*roles: str):
-    """Decorator: the request needs a valid Bearer token, and (if roles are given) one of those roles.
-
-    On success the logged-in user is available as g.user: {"id", "username", "email", "role"}.
-        @require_auth()              any logged-in user
-        @require_auth("MANAGER")     managers only
-    """
     def decorator(view):
         @wraps(view)
         def wrapper(*args, **kwargs):
@@ -41,3 +36,15 @@ def require_auth(*roles: str):
             return view(*args, **kwargs)
         return wrapper
     return decorator
+
+
+def require_service_key(view):
+    """only the other services call these, never the client apps"""
+    @wraps(view)
+    def wrapper(*args, **kwargs):
+        sent = request.headers.get("X-Service-Key", "").encode()
+        #constant time compare so the key can't be guessed from response times
+        if not config.SERVICE_KEY or not hmac.compare_digest(sent, config.SERVICE_KEY.encode()):
+            return error_response(403, "Service key required")
+        return view(*args, **kwargs)
+    return wrapper

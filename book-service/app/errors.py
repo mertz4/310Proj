@@ -1,18 +1,17 @@
-"""Error types raised by the business layer, and how each becomes a JSON response."""
 from flask import Flask, jsonify
 from werkzeug.exceptions import HTTPException
 
 
 class InvalidInput(Exception):
-    """The request is malformed or breaks a rule -> 400."""
+    pass
 
 
 class NotFound(Exception):
-    """The requested book doesn't exist -> 404."""
+    pass
 
 
 class Conflict(Exception):
-    """The request clashes with existing data, e.g. a duplicate ISBN -> 409."""
+    pass
 
 
 STATUS_BY_ERROR = {InvalidInput: 400, NotFound: 404, Conflict: 409}
@@ -29,7 +28,7 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(HTTPException)
     def http_error(e):
-        # Flask's own errors (404 unknown URL, 405 wrong method...) as JSON instead of HTML pages
+        #flask's own 404/405 pages are html, keep every error json
         return error_response(e.code, e.name)
 
     @app.errorhandler(Exception)

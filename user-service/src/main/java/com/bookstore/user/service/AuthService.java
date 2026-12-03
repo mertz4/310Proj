@@ -16,7 +16,6 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.regex.Pattern;
 
-/** Business rules for accounts and sessions (FR1-FR3, N3). */
 public final class AuthService {
 
     public record LoginResult(String token, User user) {}
@@ -36,7 +35,7 @@ public final class AuthService {
         this.sessions = sessions;
     }
 
-    /** FR3: creates a CUSTOMER account. Managers can't be created through the API. */
+    //managers can't be created through the api, only customers
     public User register(String username, String email, String password) throws SQLException {
         username = trim(username);
         email = trim(email);
@@ -64,18 +63,16 @@ public final class AuthService {
         try {
             return users.insert(username, email, hash, Role.CUSTOMER);
         } catch (SQLIntegrityConstraintViolationException e) {
-            // someone else registered the same name/email between our check and the insert
+            //someone else registered the same name/email between our check and the insert
             throw ServiceException.conflict("Username or email is already registered");
         }
     }
 
-    /**FR1: checks the password and starts a session. Returns the token the client sends on later requests. */
     public LoginResult login(String username, String password) throws SQLException {
         if (trim(username).isEmpty() || password == null || password.isEmpty()) {
             throw ServiceException.invalidInput("Username and password are required");
         }
-        // Same message whether the username or the password is wrong, so the API
-        // doesn't reveal which usernames exist.
+
         User user = users.findByUsername(trim(username))
                 .filter(u -> passwordMatches(password, u.passwordHash()))
                 .orElseThrow(() -> ServiceException.unauthorized("Invalid username or password"));
@@ -85,14 +82,12 @@ public final class AuthService {
         return new LoginResult(token, user);
     }
 
-    /** FR2: ends the session. The token stops working immediately. */
     public void logout(String token) throws SQLException {
         if (!sessions.delete(sha256(token))) {
             throw ServiceException.unauthorized("Not logged in");
         }
     }
 
-    /** FR2 / N4: the user a token belongs to. Other services call this to check requests. */
     public User authenticate(String token) throws SQLException {
         return sessions.findUser(sha256(token))
                 .orElseThrow(() -> ServiceException.unauthorized("Invalid or expired session"));
@@ -105,7 +100,6 @@ public final class AuthService {
         return BCrypt.verifyer().verify(password.toCharArray(), hash).verified;
     }
 
-    /** 32 random bytes (256 bits), URL-safe Base64 encoded. Unguessable. */
     private String newToken() {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);

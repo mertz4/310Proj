@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.bookstore.manager.controller.LoginController"
+      styleClass="form" spacing="10">
+    <Label text="Bookstore Manager" styleClass="title"/>
+    <Label text="Manage books, orders and sales"/>
+
+    <Label text="Username"/>
+    <TextField fx:id="username"/>
+    <Label text="Password"/>
+    <PasswordField fx:id="password"/>
+
+    <Button fx:id="loginButton" text="Log in" defaultButton="true" maxWidth="Infinity" onAction="#onLogin"/>
+    <Label fx:id="message" wrapText="true"/>
+</VBox>

@@ -10,7 +10,6 @@ import java.io.OutputStream;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 
-/**Reading and writing JSON over an HttpExchange. */
 final class Json {
 
     private static final Gson GSON = new Gson();
@@ -18,7 +17,6 @@ final class Json {
     private Json() {
     }
 
-    /**Parses the request body into the given type. A missing body is a client error.*/
     static <T> T read(HttpExchange exchange, Class<T> type) throws IOException {
         try (Reader reader = new InputStreamReader(exchange.getRequestBody(), StandardCharsets.UTF_8)) {
             T value = GSON.fromJson(reader, type);
@@ -43,7 +41,6 @@ final class Json {
         }
     }
 
-    /**The token from an "Authorization: Bearer <token>" header.*/
     static String bearerToken(HttpExchange exchange) {
         String header = exchange.getRequestHeaders().getFirst("Authorization");
         if (header == null || !header.startsWith("Bearer ") || header.length() <= 7) {

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.bookstore.customer.controller.RegisterController"
+      styleClass="form" spacing="10">
+    <Label text="Create account" styleClass="title"/>
+
+    <Label text="Username"/>
+    <TextField fx:id="username"/>
+    <Label text="Email"/>
+    <TextField fx:id="email"/>
+    <Label text="Password"/>
+    <PasswordField fx:id="password"/>
+    <Label text="Confirm password"/>
+    <PasswordField fx:id="confirm"/>
+
+    <Button fx:id="registerButton" text="Create account" defaultButton="true" maxWidth="Infinity"
+            onAction="#onRegister"/>
+    <Hyperlink text="Back to log in" onAction="#onBack"/>
+    <Label fx:id="message" wrapText="true"/>
+</VBox>

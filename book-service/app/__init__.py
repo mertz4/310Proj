@@ -1,4 +1,3 @@
-"""Book Service: Flask + MongoDB. Builds the app and wires the layers together."""
 from flask import Flask
 from pymongo import MongoClient
 
@@ -12,8 +11,7 @@ from .service import BookService
 def create_app() -> Flask:
     app = Flask(__name__)
 
-    # data layer -> business layer -> presentation layer
-    database = MongoClient(config.MONGO_URI).get_default_database()   # "bookstore_books", from the URI
+    database = MongoClient(config.MONGO_URI).get_default_database()   #db name comes from the uri
     book_service = BookService(BookRepository(database))
 
     app.register_blueprint(create_book_routes(book_service))

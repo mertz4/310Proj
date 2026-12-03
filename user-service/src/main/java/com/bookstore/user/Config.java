@@ -1,10 +1,6 @@
 package com.bookstore.user;
 
-/**
- * Settings read from environment variables.
- * The defaults are for running the service directly on your machine (e.g. from the IDE)
- * against the Docker MySQL; docker-compose overrides them when the service runs in a container.
- */
+//defaults are for running outside docker, compose overrides them
 public record Config(int port, String dbUrl, String dbUser, String dbPassword) {
 
     public static Config fromEnv() {

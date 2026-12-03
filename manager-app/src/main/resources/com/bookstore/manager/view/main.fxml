@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.bookstore.manager.controller.MainController">
+    <top>
+        <HBox styleClass="top-bar" spacing="10" alignment="CENTER_LEFT">
+            <Label text="Bookstore Manager" styleClass="heading"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="userLabel"/>
+            <Button text="Log out" onAction="#onLogout"/>
+        </HBox>
+    </top>
+    <center>
+        <TabPane fx:id="tabs" tabClosingPolicy="UNAVAILABLE">
+            <Tab text="Books">
+                <fx:include fx:id="books" source="books.fxml"/>
+            </Tab>
+            <Tab fx:id="ordersTab" text="Orders">
+                <fx:include fx:id="orders" source="orders.fxml"/>
+            </Tab>
+            <Tab fx:id="reportTab" text="Sales report">
+                <fx:include fx:id="report" source="report.fxml"/>
+            </Tab>
+        </TabPane>
+    </center>
+</BorderPane>

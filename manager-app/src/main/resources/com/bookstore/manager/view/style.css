@@ -1,0 +1,37 @@
+.root {
+    -fx-font-size: 13px;
+}
+
+.form {
+    -fx-padding: 30 40 30 40;
+}
+
+.title {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+
+.heading {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.top-bar {
+    -fx-padding: 8 12 8 12;
+    -fx-background-color: #e8ecf0;
+    -fx-border-color: #c8ced4;
+    -fx-border-width: 0 0 1 0;
+}
+
+.total {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.error {
+    -fx-text-fill: #b00020;
+}
+
+.info {
+    -fx-text-fill: #2e6b30;
+}

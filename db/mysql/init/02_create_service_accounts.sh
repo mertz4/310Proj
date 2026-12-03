@@ -1,6 +1,5 @@
 #!/bin/bash
-#creates one least-privilege MySQL account per service, using credentials from .env.
-#each account can only touch its own database.
+#one account per service, each one can only touch its own database
 set -euo pipefail
 
 mysql -uroot -p"${MYSQL_ROOT_PASSWORD}" <<SQL

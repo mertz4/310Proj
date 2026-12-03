@@ -2,7 +2,6 @@ package com.bookstore.user.http;
 
 import java.util.Map;
 
-/** What a controller method returns: an HTTP status and an object to send as JSON (null = no body). */
 public record ApiResponse(int status, Object body) {
 
     public static ApiResponse ok(Object body) {

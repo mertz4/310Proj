@@ -1,9 +1,6 @@
 package com.bookstore.user.service;
 
-/**
- * A request the service refuses, with a message safe to show the user.
- * The service layer only says *what kind* of problem it is; the HTTP layer picks the status code.
- */
+//the service only says what kind of problem it is, the http layer picks the status code
 public class ServiceException extends RuntimeException {
 
     public enum Kind { INVALID_INPUT, UNAUTHORIZED, CONFLICT }

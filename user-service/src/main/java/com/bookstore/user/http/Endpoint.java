@@ -7,10 +7,6 @@ import com.sun.net.httpserver.HttpHandler;
 
 import java.io.IOException;
 
-/**
- * Adapts one controller method to HttpServer. Handles what every route needs:
- * exact path match, allowed HTTP method, turning exceptions into JSON errors, and a log line.
- */
 public final class Endpoint implements HttpHandler {
 
     @FunctionalInterface

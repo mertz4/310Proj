@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.bookstore.manager.controller.ReportController" spacing="8">
+    <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
+
+    <HBox spacing="8" alignment="CENTER_LEFT">
+        <Label text="From"/>
+        <DatePicker fx:id="fromDate" prefWidth="130"/>
+        <Label text="To"/>
+        <DatePicker fx:id="toDate" prefWidth="130"/>
+        <Button fx:id="runButton" text="Run report" onAction="#onRun"/>
+        <Label fx:id="reportStatus" wrapText="true"/>
+    </HBox>
+
+    <HBox spacing="30">
+        <Label fx:id="orderCount" styleClass="total" text="Orders: -"/>
+        <Label fx:id="revenue" styleClass="total" text="Revenue: -"/>
+    </HBox>
+
+    <SplitPane dividerPositions="0.45" VBox.vgrow="ALWAYS">
+        <VBox spacing="6">
+            <Label text="Best sellers" styleClass="heading"/>
+            <TableView fx:id="bestTable" VBox.vgrow="ALWAYS">
+                <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                <columns>
+                    <TableColumn fx:id="rankColumn" text="#" prefWidth="30"/>
+                    <TableColumn fx:id="bestTitleColumn" text="Title" prefWidth="150"/>
+                    <TableColumn fx:id="bestAuthorColumn" text="Author" prefWidth="110"/>
+                    <TableColumn fx:id="boughtColumn" text="Bought" prefWidth="55"/>
+                    <TableColumn fx:id="rentedColumn" text="Rented" prefWidth="55"/>
+                </columns>
+            </TableView>
+        </VBox>
+        <VBox spacing="6">
+            <Label text="Orders in this period" styleClass="heading"/>
+            <TableView fx:id="reportOrderTable" VBox.vgrow="ALWAYS">
+                <columnResizePolicy><TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/></columnResizePolicy>
+                <columns>
+                    <TableColumn fx:id="reportIdColumn" text="Order #" prefWidth="65"/>
+                    <TableColumn fx:id="reportCustomerColumn" text="Customer" prefWidth="110"/>
+                    <TableColumn fx:id="reportDateColumn" text="Date" prefWidth="130"/>
+                    <TableColumn fx:id="reportTotalColumn" text="Total" prefWidth="80"/>
+                    <TableColumn fx:id="reportPaymentColumn" text="Payment" prefWidth="80"/>
+                </columns>
+            </TableView>
+        </VBox>
+    </SplitPane>
+</VBox>
